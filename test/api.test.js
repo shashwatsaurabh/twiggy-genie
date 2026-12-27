@@ -255,16 +255,35 @@ test('restaurant descriptions are sanitised and injections logged', async (t) =>
   assert.equal(stats.body.injections_detected, 8);
 });
 
-test('chat fails gracefully with no LLM key', async (t) => {
+test('with no LLM key the chat runs a labelled scripted fallback', async (t) => {
   const app = await bootTestApp({ llm: { provider: null, model: null, reason: 'No LLM API key found' } });
+  t.after(app.close);
+  const { token } = await newUser(app.request);
+
+  const status = await app.request('/api/agent/status');
+  assert.equal(status.body.configured, false);
+  assert.equal(status.body.mode, 'scripted');
+
+  const res = await fetch(`${app.base}/api/chat`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+    body: JSON.stringify({ message: 'something nice' }),
+  });
+  assert.equal(res.status, 200);
+  const body = await res.text();
+  assert.match(body, /event: status/);
+  assert.match(body, /"mode":"scripted"/);
+  assert.match(body, /event: tool_call/);
+  assert.match(body, /event: end/);
+});
+
+test('with SCRIPTED_FALLBACK off, no key returns a clear 503', async (t) => {
+  const app = await bootTestApp({ llm: { provider: null, model: null, reason: 'No LLM API key found' }, scriptedFallback: false });
   t.after(app.close);
   const { token } = await newUser(app.request);
   const chat = await app.request('/api/chat', { method: 'POST', token, body: { message: 'hi' } });
   assert.equal(chat.status, 503);
   assert.equal(chat.body.error.code, 'LLM_NOT_CONFIGURED');
-
-  const status = await app.request('/api/agent/status');
-  assert.equal(status.body.configured, false);
 });
 
 test('unauthenticated API calls are rejected', async (t) => {
