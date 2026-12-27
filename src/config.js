@@ -16,7 +16,7 @@ const KEY_FOR = {
 };
 
 const DEFAULT_MODEL = {
-  groq: 'llama-3.3-70b-versatile',
+  groq: 'openai/gpt-oss-120b',
   gemini: 'gemini-2.0-flash',
   openrouter: 'google/gemini-2.0-flash-001',
   openai: 'gpt-4o-mini',

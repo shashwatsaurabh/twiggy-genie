@@ -64,7 +64,36 @@ const parseJson = (s, fallback = {}) => {
   }
 };
 
+// If a provider retires a model id, the demo should degrade to a model that
+// still exists instead of showing a 404 to the reviewer. Order matters: the
+// configured model is always tried first.
+const MODEL_FALLBACKS = {
+  groq: ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'llama-3.1-8b-instant', 'qwen/qwen3.8-27b'],
+  openai: ['gpt-4o-mini'],
+  openrouter: ['google/gemini-2.0-flash-001', 'meta-llama/llama-3.3-70b-instruct'],
+  gemini: ['gemini-2.0-flash', 'gemini-2.5-flash'],
+  mock: [],
+};
+
+const isModelMissing = (status, body) =>
+  (status === 404 || status === 400) && /model_not_found|does not exist|do not have access|decommissioned|not supported/i.test(body || '');
+
 async function openAiCompatChat({ llm, messages, tools, onText, temperature = 0.2 }) {
+  const candidates = [llm.model, ...(MODEL_FALLBACKS[llm.provider] || []).filter((m) => m !== llm.model)];
+  let lastError = null;
+  for (const model of candidates) {
+    try {
+      return await openAiCompatOnce({ llm: { ...llm, model }, messages, tools, onText, temperature });
+    } catch (e) {
+      lastError = e;
+      if (!(e instanceof LlmError) || !isModelMissing(e.status, e.body)) throw e;
+      // try the next model id
+    }
+  }
+  throw lastError;
+}
+
+async function openAiCompatOnce({ llm, messages, tools, onText, temperature = 0.2 }) {
   const base = llm.baseUrl || DEFAULT_BASE[llm.provider];
   if (!base) throw new LlmError(500, `No base URL configured for provider ${llm.provider}`);
   const headers = {
@@ -129,7 +158,7 @@ async function openAiCompatChat({ llm, messages, tools, onText, temperature = 0.
     .sort((a, b) => a[0] - b[0])
     .filter(([, c]) => c.name)
     .map(([i, c]) => ({ id: c.id || `call_${i}_${Date.now()}`, name: c.name, args: parseJson(c.args || '{}') }));
-  return { text, toolCalls, usage, assistantMessage: assistantMessageFor(text, toolCalls) };
+  return { text, toolCalls, usage, model: llm.model, assistantMessage: assistantMessageFor(text, toolCalls) };
 }
 
 function assistantMessageFor(text, toolCalls) {
@@ -220,7 +249,7 @@ async function geminiChat({ llm, messages, tools, onText, temperature = 0.2 }) {
       }
     }
   }
-  return { text, toolCalls: calls, usage, assistantMessage: assistantMessageFor(text, calls) };
+  return { text, toolCalls: calls, usage, model: llm.model, assistantMessage: assistantMessageFor(text, calls) };
 }
 
 export function createProvider(llm) {

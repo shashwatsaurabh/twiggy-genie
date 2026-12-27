@@ -117,3 +117,44 @@ test('heuristic driver clarifies instead of guessing', async (t) => {
   assert.match(out.finalText, /\?/);
   assert.equal(out.flags.placedOrder, false);
 });
+
+test('a retired model id falls back to one that still exists', async (t) => {
+  const app = await bootTestApp();
+  t.after(app.close);
+
+  let calls = 0;
+  const server = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (c) => (body += c));
+    req.on('end', () => {
+      calls += 1;
+      const asked = JSON.parse(body).model;
+      if (asked === 'retired-model') {
+        res.writeHead(404, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: { message: `The model ${asked} does not exist or you do not have access to it.`, type: 'invalid_request_error', code: 'model_not_found' } }));
+        return;
+      }
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: 'Hello from the fallback model.' } }] })}\n\n`);
+      res.write(`data: ${JSON.stringify({ choices: [{ delta: {} }], usage: { prompt_tokens: 10, completion_tokens: 5 } })}\n\n`);
+      res.write('data: [DONE]\n\n');
+      res.end();
+    });
+  });
+  await new Promise((r) => server.listen(0, r));
+  t.after(() => server.close());
+
+  const genie = createGenie({
+    commerce: app.commerce,
+    config: { ...app.config, llm: { provider: 'groq', model: 'retired-model', apiKey: 'test', baseUrl: `http://127.0.0.1:${server.address().port}` } },
+  });
+  const { token } = await newUser(app.request);
+  const me = await app.request('/api/me', { token });
+  const done = [];
+  const result = await genie.run({ user: me.body.user, message: 'hi', onEvent: (n, d) => done.push({ n, d }) });
+  assert.equal(result.ok, true);
+  assert.equal(result.text, 'Hello from the fallback model.');
+  assert.ok(calls >= 2, 'should retry with a fallback model id');
+  const doneEvent = done.find((e) => e.n === 'done');
+  assert.equal(doneEvent.d.model, 'openai/gpt-oss-120b');
+});

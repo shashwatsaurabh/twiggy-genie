@@ -73,6 +73,7 @@ export function createGenie({ commerce, config, sessions = new Map() }) {
     const trace = [];
     let toolCallCount = 0;
     let finalText = '';
+    let modelUsed = config.llm.model;
 
     for (let step = 0; step < MAX_STEPS; step += 1) {
       let res;
@@ -85,6 +86,7 @@ export function createGenie({ commerce, config, sessions = new Map() }) {
         sessions.set(key, { messages: state.messages, updatedAt: Date.now() });
         return { ok: false, error };
       }
+      if (res.model) modelUsed = res.model;
       usage.input_tokens += res.usage?.input_tokens || 0;
       usage.output_tokens += res.usage?.output_tokens || 0;
       messages.push(res.assistantMessage);
@@ -143,7 +145,7 @@ export function createGenie({ commerce, config, sessions = new Map() }) {
       usage,
       cost_usd: cost,
       provider: config.llm.provider,
-      model: config.llm.model,
+      model: modelUsed,
     });
     return result;
   }
