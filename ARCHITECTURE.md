@@ -166,3 +166,21 @@ That last point is why the results are meaningful: a driver could lie about aski
 3. A second model as a critic on the final assistant message, checking that the reply only mentions dishes that are actually in the cart.
 4. Structured eval assertions per intent type instead of generic checks, plus a regression run in CI on every push.
 5. Rate limiting per token on `/mcp` and `/api/chat`, since a public demo URL with an LLM key is an open wallet.
+
+## The three questions you will be asked out loud
+
+Short, plain answers, in the order they usually come.
+
+**1. Why does the confirmation id live in code rather than in the prompt?**
+
+Because a prompt is advice and a database row is a fact. The model can be talked into saying "order placed", but it cannot invent a `cf_…` id that `place_order` will accept. `preview_order` writes a row that binds one user, one exact cart (a hash of the dishes, quantities and total), one total, and an expiry. `place_order` reads that row back and refuses unless every part still matches: right user, unexpired, unused, unchanged cart. So the money rule does not depend on the model behaving. If the model skips the preview, the call fails with `CONFIRMATION_REQUIRED`; if the user edits the cart after seeing the bill, it fails with `CONFIRMATION_STALE`; if the bill is above Rs 2,000, it fails again until the caller passes `acknowledge_high_value`. The prompt still tells the model to preview and ask, but that is the polite layer. The code is the one that decides.
+
+**2. How does the agent decide to ask versus act?**
+
+Three signals, in order. First, is there enough in the request to act on: a cuisine, a dish, a restaurant, a meal, a spice level or a budget. "Something nice" has none of those, so it asks one question and stops. Second, is there a money or preference risk: anything above Rs 2,000, or a request that collides with the profile (peanuts, Jain, a closed restaurant), gets a question or a refusal plus an alternative rather than a silent substitution. Third, does the tool answer change what it can do: an empty search means "nothing fits, do you want to widen it", a blocked dish means "that one is out because of your allergy, here is the nearest safe option". The rule it is given is to ask exactly one short question rather than a list, and to never guess between two plausible readings. In the live run this showed up as "your budget is Rs 500 and 10 paneer biryanis would cost well over that (and over Rs 2,000), would you like to increase the budget or order fewer servings?" That is the model following the rule; the Rs 2,000 part is also enforced by code if it did not.
+
+**3. One eval failure, and what changed.**
+
+The clearest one came from running the live agent, not the scripted driver. A user asked for "one veg dum biryani around 400" and the agent searched `q: "dum biryani"` and got **zero restaurants** in Mumbai, then apologised and gave up, even though four biryani kitchens in that city serve it. The search only matched the restaurant's name, cuisine and description, and no restaurant is literally called "dum biryani". The bug was in the tool, not the model: the model used `q` the way a person would. Fix: `search_restaurants` now also matches dish names, so "dum biryani" finds the kitchens that cook it and the result says it matched on a dish. Same run exposed two smaller ones: a retired Groq model id turned into a 404 shown to the user, so the client now falls back through a short model list; and a per-minute rate limit killed a turn, so a 429 is now waited out and retried instead of failing. Each fix came with a test, which is why the suite is 27 tests and the eval is 40 intents.
+
+A second, earlier failure is worth having in your pocket because it is the kind that only shows up when you read the state instead of the reply: `add_to_cart` with `remove: true` was silently *adding* the dish, because the edit flags were dropped when the request was normalised. The scripted eval caught it as a "dessert under 150" intent ending with Rs 9,000 in the cart while the reply cheerfully said it could not find anything. The eval check reads the cart back from the API rather than trusting the reply, which is the whole reason it was visible.

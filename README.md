@@ -12,6 +12,14 @@ One Express app serves three surfaces:
 
 Everything runs from a SQLite file (or `:memory:`) seeded from the provided dataset at boot, so there is no database to provision.
 
+## Live demo
+
+**https://twiggy-genie-wzgd.onrender.com**
+
+This runs on a **free Render instance**, which sleeps when nobody is using it. The first request after idle can take up to a minute, and the page may show a 503 or a blank moment while the service wakes. **Reload once** and it comes up. After that it responds in milliseconds until it idles out again (about 15 minutes).
+
+Expected first load: a profile dialog asking for diet, allergens, city, budget and address. Press **Start ordering** and you are in the chat with a live cart panel on the right. Reviewer logins are below if you would rather use an existing account.
+
 ---
 
 ## Quick start
@@ -210,7 +218,7 @@ Why a scripted driver is the default: this environment had no LLM API key, and a
 | M5 Guardrails in code | Done (see table above) |
 | M6 Eval of 25+ intents with success, violations, tool calls, latency, cost | Done (40 intents) |
 | Public repo, README, ARCHITECTURE, `.env.example`, test logins, no secrets | Done (repo link at the top of the submission) |
-| Live URL | **Not deployed from here** - no hosting account was available in this environment. `render.yaml` and `Dockerfile` are included; see below. |
+| Live URL | Deployed on Render's free plan: https://twiggy-genie-wzgd.onrender.com (sleeps when idle; first request after idle can take up to a minute, reload once). `render.yaml` and `Dockerfile` are included if you want your own. |
 | Bonus features (voice, Hinglish, group orders) | Deliberately skipped, per the brief |
 
 ---
@@ -231,6 +239,8 @@ docker run -p 8080:8080 -e GROQ_API_KEY=... twiggy-genie
 ```
 
 The database is a file that is re-seeded from `data/` on boot, so no volume is required; orders do not survive a restart (see trade-offs in `ARCHITECTURE.md`).
+
+The public demo above is on the free plan. Free instances sleep after about 15 minutes idle: the first request afterwards can take up to a minute and may return a 503 while the container wakes, so reload once. Nothing is lost by the sleep because every order is written to SQLite at boot time.
 
 ---
 
