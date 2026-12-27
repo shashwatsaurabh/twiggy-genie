@@ -165,6 +165,9 @@ function finishToolCard(result) {
 function scrollDown() {
   const box = $('#messages');
   box.scrollTop = box.scrollHeight;
+  requestAnimationFrame(() => {
+    box.scrollTop = box.scrollHeight;
+  });
 }
 
 async function send(text) {
@@ -435,7 +438,12 @@ async function boot() {
   }
   const status = await api('/api/agent/status');
   if (!status.data.configured) {
-    toast(`Genie needs an LLM key: ${status.data.message} The commerce API and /mcp work without it.`, 'warn');
+    toast(
+      status.data.mode === 'scripted'
+        ? 'Scripted demo mode: no LLM key is set, so replies come from a deterministic planner over the same MCP tools. Add GROQ_API_KEY (or GEMINI / OPENROUTER) for real Genie replies.'
+        : `Genie needs an LLM key: ${status.data.message} The commerce API and /mcp work without it.`,
+      'warn',
+    );
   }
   const restored = await loadUser();
   if (!restored) {
@@ -444,6 +452,9 @@ async function boot() {
   } else {
     await Promise.all([refreshCart(), refreshOrder()]);
   }
+  // Deep link: /?ask=... sends the first message automatically.
+  const ask = params.get('ask');
+  if (ask && restored) setTimeout(() => send(ask), 250);
 }
 
 boot();

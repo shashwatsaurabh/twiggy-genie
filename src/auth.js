@@ -171,5 +171,5 @@ export function createAuth(db, config) {
     return { ok: true, user: publicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(userId)) };
   }
 
-  return { signup, login, issueToken, userForToken, requireAuth, createEvalUser, publicUser, updateProfile, byEmail };
+  return { signup, login, issueToken, userForToken, requireAuth, createEvalUser, createUser, publicUser, updateProfile, byEmail };
 }

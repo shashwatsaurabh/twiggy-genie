@@ -5,6 +5,8 @@ import { createAuth } from './auth.js';
 import { createCommerce } from './commerce.js';
 import { createGenie } from './agent/genie.js';
 import { mountMcp } from './mcp.js';
+import { runHeuristicIntent } from './agent/heuristic.js';
+import { findTool } from './tools.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
@@ -58,9 +60,13 @@ export function createApp({ db, config, sessions = new Map() }) {
       configured: genie.configured,
       provider: config.llm.provider,
       model: config.llm.model,
+      mode: genie.configured ? 'llm' : config.scriptedFallback ? 'scripted' : 'off',
+      scripted_fallback: Boolean(config.scriptedFallback),
       message: genie.configured
         ? `Genie is using ${config.llm.provider} (${config.llm.model}).`
-        : config.llm.reason || 'No LLM provider configured. Set GROQ_API_KEY, GEMINI_API_KEY or OPENROUTER_API_KEY.',
+        : config.scriptedFallback
+          ? `${config.llm.reason || 'No LLM provider configured'}. Chat runs in scripted demo mode: a deterministic planner over the same MCP tools.`
+          : config.llm.reason || 'No LLM provider configured.',
       tools: ['search_restaurants', 'get_menu', 'add_to_cart', 'view_cart', 'preview_order', 'place_order', 'track_order', 'cancel_order'],
     });
   });
@@ -134,7 +140,8 @@ export function createApp({ db, config, sessions = new Map() }) {
     if (!message || !String(message).trim()) {
       return res.status(400).json({ ok: false, error: { code: 'INVALID_INPUT', message: 'message is required' } });
     }
-    if (!genie.configured) {
+    const scripted = !genie.configured && config.scriptedFallback;
+    if (!genie.configured && !scripted) {
       return res.status(503).json({
         ok: false,
         error: {
@@ -151,7 +158,51 @@ export function createApp({ db, config, sessions = new Map() }) {
       'X-Accel-Buffering': 'no',
     });
     const send = (event, data) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
-    send('status', { session_id: sessionId || 'default', provider: config.llm.provider, model: config.llm.model });
+    send('status', {
+      session_id: sessionId || 'default',
+      mode: scripted ? 'scripted' : 'llm',
+      provider: scripted ? 'scripted' : config.llm.provider,
+      model: scripted ? 'planner' : config.llm.model,
+      reason: scripted ? config.llm.reason : null,
+    });
+
+    if (scripted) {
+      // No key: answer with the deterministic planner over the same tools so the
+      // deployed demo still works. Every event says mode=scripted.
+      const callTool = async (name, args = {}) => {
+        const tool = findTool(name);
+        send('tool_call', { name, args });
+        let result;
+        try {
+          result = tool ? await tool.handler(commerce, req.user, args) : { ok: false, error: { code: 'UNKNOWN_TOOL', message: name } };
+        } catch (e) {
+          result = { ok: false, error: { code: 'TOOL_ERROR', message: e.message } };
+        }
+        send('tool_result', {
+          name,
+          ok: result.ok !== false,
+          code: result.error?.code || null,
+          message: result.error?.message || null,
+          summary: result.ok === false ? 'refused' : 'ok',
+        });
+        if (['add_to_cart', 'view_cart', 'preview_order', 'place_order', 'cancel_order'].includes(name)) {
+          send('cart', commerce.cartView(req.user));
+        }
+        return result;
+      };
+      try {
+        const out = await runHeuristicIntent({ callTool, user: req.user, text: message });
+        send('token', { text: out.finalText });
+        send('done', { tool_calls: out.trace.length, provider: 'scripted', model: 'planner', cost_usd: 0, mode: 'scripted' });
+        send('end', { ok: true, mode: 'scripted' });
+      } catch (e) {
+        send('error', { code: 'AGENT_ERROR', message: e.message });
+        send('end', { ok: false });
+      }
+      res.end();
+      return;
+    }
+
     const result = await genie.run({
       user: req.user,
       sessionId: sessionId || 'default',

@@ -132,6 +132,8 @@ Every transition writes an `order_events` row (the timeline the UI renders). `ca
 
 The internal message list is OpenAI-shaped because it is the simplest thing to persist, trim and replay. Cost is computed from returned token counts and a per-provider price table, so the eval can report real spend rather than an estimate of tool calls.
 
+With no key configured, `/api/chat` routes to `src/agent/heuristic.js`: the same eight tools driven by a deterministic planner, every event tagged `mode: "scripted"`, and the UI banner says so. It exists so a deployed demo URL is never a dead end for a reviewer without a key, and it is the same driver the eval harness uses.
+
 ## Eval design
 
 `scripts/eval.js` boots the app on an ephemeral port and, per intent:

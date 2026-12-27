@@ -75,6 +75,10 @@ export function loadConfig(env = process.env) {
       DELIVERED: int(env.SIM_STEP_DELIVERED_MS, 40000),
     },
     llm: resolveLlm(env),
+    // When no LLM key is set, /api/chat can still answer through the scripted
+    // planner over the same tools, clearly labelled in the UI. Set
+    // SCRIPTED_FALLBACK=false to disable and return 503 instead.
+    scriptedFallback: (env.SCRIPTED_FALLBACK ?? 'true') !== 'false',
     tokenTtlMs: int(env.TOKEN_TTL_MS, 30 * 24 * 60 * 60 * 1000),
   };
 }

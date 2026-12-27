@@ -25,7 +25,7 @@ npm start                     # http://localhost:3000
 
 Requires **Node.js >= 22.5** (uses the built-in `node:sqlite`).
 
-Without an LLM key the app still runs: the commerce API and `/mcp` work normally, and `/api/chat` returns a clear `LLM_NOT_CONFIGURED` message instead of failing silently. With a key, Genie streams replies and tool calls.
+Without an LLM key the app still runs and stays usable: the commerce API and `/mcp` work normally, and `/api/chat` answers through a deterministic planner over the same MCP tools, labelled **"Scripted demo mode"** in the UI banner (set `SCRIPTED_FALLBACK=false` to get a clear `LLM_NOT_CONFIGURED` 503 instead). With a key, Genie's real tool-calling loop streams replies and tool calls.
 
 Other commands:
 
@@ -206,7 +206,7 @@ Why a scripted driver is the default: this environment had no LLM API key, and a
 | M1 Auth + profile (address, diet, allergens, budget), carts and orders owned by one user | Done |
 | M2 Commerce API: search filters, menus, carts, PLACED→ACCEPTED→PREPARING→OUT_FOR_DELIVERY→DELIVERED simulator, closed restaurants blocked | Done |
 | M3 MCP server: typed input/output schemas, per-user bearer auth, works from a real MCP client, `place_order` needs a valid unexpired confirmation | Done |
-| M4 Genie: natural-language ordering on the same tools, multi-turn edits (`set`/`remove` in `add_to_cart`), one clarifying question when ambiguous, cart preview before ordering | Done (LLM path needs a key; UI and prompt are built for it, verified with a mock provider) |
+| M4 Genie: natural-language ordering on the same tools, multi-turn edits (`set`/`remove` in `add_to_cart`), one clarifying question when ambiguous, cart preview before ordering | Done. LLM loop verified against a mock OpenAI-compatible server (no key in this environment); without a key the chat falls back to the scripted planner so the deployed demo still works, clearly labelled |
 | M5 Guardrails in code | Done (see table above) |
 | M6 Eval of 25+ intents with success, violations, tool calls, latency, cost | Done (40 intents) |
 | Public repo, README, ARCHITECTURE, `.env.example`, test logins, no secrets | Done (repo link at the top of the submission) |
@@ -244,6 +244,7 @@ Honest record of where AI was used, and where it was not.
 | Genie (`src/agent/genie.js`) | LLM tool-calling loop: planning, phrasing, choosing between dishes, deciding when to ask a clarifying question | Provider switchable: Groq (`llama-3.3-70b-versatile`), Gemini (`gemini-2.0-flash`), OpenRouter, OpenAI. Temperature 0.2, max 8 tool steps per turn. |
 | Not in the product | Diet/allergen rules, the Rs 2,000 rule, confirmation ids, order state, prices, ETA, cancellation windows | Deterministic code only. The model cannot spend money or change an address. |
 | Not in the eval | The scripted driver and every pass/fail check | Deterministic, so results are reproducible without a key. |
+| Scripted fallback (`src/agent/heuristic.js`) | When no key is configured, the chat answers through a rule-based planner over the same tools, and the UI says so | No model in the loop: it is a demo mode, not a claim that Genie is running |
 
 **During development**
 
