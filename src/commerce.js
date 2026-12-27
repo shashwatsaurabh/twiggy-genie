@@ -355,7 +355,15 @@ export function createCommerce(db, config) {
     for (const { dish, qty, set, remove } of resolved) {
       const check = checkDish(user, dish);
       if (!check.ok) {
-        rejected.push({ dish_id: dish.id, name: dish.name, qty, reasons: check.violations.map((v) => v.message), codes: check.violations.map((v) => v.code) });
+        const codes = check.violations.map((v) => v.code);
+        rejected.push({
+          dish_id: dish.id,
+          name: dish.name,
+          qty,
+          code: codes[0],
+          codes,
+          reasons: check.violations.map((v) => v.message),
+        });
         continue;
       }
       const row = db.prepare('SELECT * FROM cart_items WHERE cart_id = ? AND dish_id = ?').get(cart.id, dish.id);

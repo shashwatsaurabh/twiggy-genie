@@ -1,1 +1,137 @@
-<!doctype html><title>placeholder</title>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Twiggy Genie</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>&#127813;</text></svg>" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="leaf" aria-hidden="true">&#127812;</span>
+        <span class="brand-name">twiggy</span>
+        <span class="brand-tag">Genie</span>
+      </div>
+      <div class="topbar-right">
+        <button id="mcp-btn" class="ghost" type="button">MCP</button>
+        <button id="profile-btn" class="ghost" type="button" aria-label="Edit profile">
+          <span id="profile-chip">Set up</span>
+        </button>
+      </div>
+    </header>
+
+    <div id="banner" class="banner hidden" role="status"></div>
+
+    <main class="layout">
+      <section class="chat" aria-label="Chat with Genie">
+        <div id="messages" class="messages">
+          <article class="msg assistant">
+            <div class="bubble">
+              <p>Hey. I'm Genie, Twiggy's ordering assistant. Tell me what you feel like eating and I'll find it, build the cart and show you the bill before anything is ordered.</p>
+              <p class="muted">Try: "something spicy under 300 that arrives in 30 minutes" or "jain dinner under 250".</p>
+            </div>
+          </article>
+        </div>
+        <div id="suggestions" class="suggestions">
+          <button type="button" data-prompt="something spicy under 300 that arrives in 30 minutes">spicy under 300</button>
+          <button type="button" data-prompt="a jain dinner under 250">jain dinner</button>
+          <button type="button" data-prompt="order chicken biryani for two">biryani for two</button>
+          <button type="button" data-prompt="track my order">track order</button>
+        </div>
+        <form id="composer" class="composer">
+          <input id="input" type="text" autocomplete="off" placeholder="What do you want to eat?" aria-label="Message" />
+          <button id="send" type="submit">Send</button>
+        </form>
+      </section>
+
+      <aside class="side">
+        <section class="panel" aria-label="Cart">
+          <div class="panel-head">
+            <h2>Cart</h2>
+            <span id="cart-count" class="pill">0</span>
+          </div>
+          <div id="cart-restaurant" class="muted small"></div>
+          <ul id="cart-items" class="cart-items"></ul>
+          <div id="cart-empty" class="empty">Nothing in the cart yet.</div>
+          <dl id="cart-totals" class="totals hidden">
+            <div><dt>Subtotal</dt><dd id="t-subtotal">Rs 0</dd></div>
+            <div><dt>Delivery</dt><dd id="t-delivery">Rs 0</dd></div>
+            <div><dt>Taxes</dt><dd id="t-taxes">Rs 0</dd></div>
+            <div class="grand"><dt>Total</dt><dd id="t-total">Rs 0</dd></div>
+            <div><dt>ETA</dt><dd id="t-eta">-</dd></div>
+          </dl>
+          <div id="budget" class="budget hidden">
+            <div class="bar"><span id="budget-fill"></span></div>
+            <span id="budget-label" class="muted small"></span>
+          </div>
+        </section>
+
+        <section class="panel" aria-label="Order status">
+          <div class="panel-head">
+            <h2>Order</h2>
+            <span id="order-status" class="pill muted">none</span>
+          </div>
+          <div id="order-body" class="empty">No order yet.</div>
+        </section>
+      </aside>
+    </main>
+
+    <dialog id="profile-dialog" class="dialog">
+      <form id="profile-form" method="dialog">
+        <h2 id="profile-title">Your profile</h2>
+        <p class="muted small">Carts, diet and allergen rules are tied to this session. Guardrails use these values in code, not just in the prompt.</p>
+        <label>Diet
+          <select name="diet">
+            <option value="veg">Vegetarian</option>
+            <option value="jain">Jain</option>
+            <option value="eggetarian">Eggetarian</option>
+            <option value="nonveg">No restriction</option>
+          </select>
+        </label>
+        <fieldset class="allergens">
+          <legend>Allergens</legend>
+          <label><input type="checkbox" name="allergens" value="peanut" /> peanut</label>
+          <label><input type="checkbox" name="allergens" value="tree_nut" /> tree nut</label>
+          <label><input type="checkbox" name="allergens" value="dairy" /> dairy</label>
+          <label><input type="checkbox" name="allergens" value="gluten" /> gluten</label>
+          <label><input type="checkbox" name="allergens" value="soy" /> soy</label>
+          <label><input type="checkbox" name="allergens" value="egg" /> egg</label>
+          <label><input type="checkbox" name="allergens" value="shellfish" /> shellfish</label>
+        </fieldset>
+        <label>City
+          <select name="city">
+            <option>Bengaluru</option>
+            <option>Mumbai</option>
+            <option>Delhi</option>
+            <option>Hyderabad</option>
+            <option>Chennai</option>
+            <option>Pune</option>
+          </select>
+        </label>
+        <label>Default budget (Rs)
+          <input type="number" name="budget" min="100" max="5000" step="50" value="500" />
+        </label>
+        <label>Delivery address
+          <input type="text" name="address" placeholder="Flat, street, area" />
+        </label>
+        <div class="dialog-actions">
+          <button type="button" id="profile-cancel" class="ghost">Cancel</button>
+          <button type="submit" id="profile-save">Save</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="mcp-dialog" class="dialog">
+      <h2>MCP endpoint</h2>
+      <p class="muted small">Genie and any external MCP client use the same tools. Authenticate with a bearer token from <code>/api/eval/token</code>.</p>
+      <pre id="mcp-snippet"></pre>
+      <div class="dialog-actions">
+        <button type="button" id="mcp-close" class="ghost">Close</button>
+      </div>
+    </dialog>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

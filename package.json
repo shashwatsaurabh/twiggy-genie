@@ -4,13 +4,15 @@
   "private": true,
   "type": "module",
   "description": "Twiggy Commerce API + MCP server + Genie agent",
-  "engines": { "node": ">=22.5" },
+  "engines": {
+    "node": ">=22.5"
+  },
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
     "seed": "node scripts/seed.js",
-    "test": "node --test test/",
+    "test": "node --test test/*.test.js",
     "eval": "node scripts/eval.js",
     "eval:llm": "node scripts/eval.js --driver llm"
   },
