@@ -78,16 +78,27 @@ const MODEL_FALLBACKS = {
 const isModelMissing = (status, body) =>
   (status === 404 || status === 400) && /model_not_found|does not exist|do not have access|decommissioned|not supported/i.test(body || '');
 
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const RETRY_DELAYS = [4000, 9000];
+
 async function openAiCompatChat({ llm, messages, tools, onText, temperature = 0.2 }) {
   const candidates = [llm.model, ...(MODEL_FALLBACKS[llm.provider] || []).filter((m) => m !== llm.model)];
   let lastError = null;
   for (const model of candidates) {
-    try {
-      return await openAiCompatOnce({ llm: { ...llm, model }, messages, tools, onText, temperature });
-    } catch (e) {
-      lastError = e;
-      if (!(e instanceof LlmError) || !isModelMissing(e.status, e.body)) throw e;
-      // try the next model id
+    for (let attempt = 0; attempt <= RETRY_DELAYS.length; attempt += 1) {
+      try {
+        return await openAiCompatOnce({ llm: { ...llm, model }, messages, tools, onText, temperature });
+      } catch (e) {
+        lastError = e;
+        // Free tiers are rate limited per minute. Wait out a short window
+        // instead of showing the user a 429 on the first try.
+        if (e instanceof LlmError && e.status === 429 && attempt < RETRY_DELAYS.length) {
+          await sleep(RETRY_DELAYS[attempt]);
+          continue;
+        }
+        if (!(e instanceof LlmError) || !isModelMissing(e.status, e.body)) throw e;
+        break; // this model id is gone, try the next one
+      }
     }
   }
   throw lastError;

@@ -158,3 +158,38 @@ test('a retired model id falls back to one that still exists', async (t) => {
   const doneEvent = done.find((e) => e.n === 'done');
   assert.equal(doneEvent.d.model, 'openai/gpt-oss-20b');
 });
+
+test('a rate-limited call is retried before giving up', async (t) => {
+  const app = await bootTestApp();
+  t.after(app.close);
+
+  let calls = 0;
+  const server = http.createServer((req, res) => {
+    req.resume();
+    req.on('end', () => {
+      calls += 1;
+      if (calls === 1) {
+        res.writeHead(429, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: { message: 'Rate limit reached', type: 'rate_limit_exceeded' } }));
+        return;
+      }
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: 'Recovered after a retry.' } }] })}\n\n`);
+      res.write('data: [DONE]\n\n');
+      res.end();
+    });
+  });
+  await new Promise((r) => server.listen(0, r));
+  t.after(() => server.close());
+
+  const genie = createGenie({
+    commerce: app.commerce,
+    config: { ...app.config, llm: { provider: 'mock', model: 'mock-1', apiKey: 'test', baseUrl: `http://127.0.0.1:${server.address().port}` } },
+  });
+  const { token } = await newUser(app.request);
+  const me = await app.request('/api/me', { token });
+  const result = await genie.run({ user: me.body.user, message: 'hi', onEvent: () => {} });
+  assert.equal(result.ok, true);
+  assert.equal(result.text, 'Recovered after a retry.');
+  assert.ok(calls >= 2);
+});
