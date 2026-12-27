@@ -13,8 +13,9 @@ services:
       # SQLite lives on the ephemeral disk and is re-seeded from data/ at boot.
       - key: DB_PATH
         value: /tmp/twiggy.db
-      - key: LLM_PROVIDER
-        value: groq
+      # Optional: set GROQ_API_KEY (or GEMINI_API_KEY / OPENROUTER_API_KEY) in the
+      # dashboard and Genie switches to a real model. The provider is detected
+      # from whichever key is present, so nothing else needs setting.
       - key: GROQ_API_KEY
         sync: false
       - key: PUBLIC_BASE_URL
