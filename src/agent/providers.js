@@ -68,7 +68,7 @@ const parseJson = (s, fallback = {}) => {
 // still exists instead of showing a 404 to the reviewer. Order matters: the
 // configured model is always tried first.
 const MODEL_FALLBACKS = {
-  groq: ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'llama-3.1-8b-instant', 'qwen/qwen3.8-27b'],
+  groq: ['llama-3.1-8b-instant', 'openai/gpt-oss-20b', 'openai/gpt-oss-120b'],
   openai: ['gpt-4o-mini'],
   openrouter: ['google/gemini-2.0-flash-001', 'meta-llama/llama-3.3-70b-instruct'],
   gemini: ['gemini-2.0-flash', 'gemini-2.5-flash'],

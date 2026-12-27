@@ -39,10 +39,21 @@ function friendlyLlmError(e) {
   return e?.message || 'The language model call failed.';
 }
 
+/** Keep tool results small: the model only needs the top few options, and the
+ *  free tiers are metered by tokens. The full data stays available over MCP. */
 function trimForModel(payload) {
-  const s = JSON.stringify(payload);
-  if (s.length <= 12000) return payload;
-  return { truncated: true, preview: s.slice(0, 12000) };
+  const copy = JSON.parse(JSON.stringify(payload ?? {}));
+  if (Array.isArray(copy.restaurants) && copy.restaurants.length > 5) {
+    copy.restaurants = copy.restaurants.slice(0, 5);
+    copy.note_shown = 'top 5 of ' + (payload.restaurants?.length ?? 0);
+  }
+  if (Array.isArray(copy.dishes) && copy.dishes.length > 20) {
+    copy.dishes = copy.dishes.slice(0, 20);
+    copy.note_shown = 'top 20 of ' + (payload.dishes?.length ?? 0);
+  }
+  const s = JSON.stringify(copy);
+  if (s.length <= 8000) return copy;
+  return { truncated: true, preview: s.slice(0, 8000) };
 }
 
 /**
