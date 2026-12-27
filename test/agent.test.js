@@ -156,5 +156,5 @@ test('a retired model id falls back to one that still exists', async (t) => {
   assert.equal(result.text, 'Hello from the fallback model.');
   assert.ok(calls >= 2, 'should retry with a fallback model id');
   const doneEvent = done.find((e) => e.n === 'done');
-  assert.equal(doneEvent.d.model, 'llama-3.1-8b-instant');
+  assert.equal(doneEvent.d.model, 'openai/gpt-oss-20b');
 });
