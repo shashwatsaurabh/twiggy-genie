@@ -173,13 +173,21 @@ export function createCommerce(db, config) {
     for (const row of rows) {
       if (cuisine && !row.cuisine.toLowerCase().includes(cuisine)) continue;
       if (minRating != null && row.rating < minRating) continue;
-      if (q && !(row.name.toLowerCase().includes(q) || row.cuisine.toLowerCase().includes(q) || row.description.toLowerCase().includes(q))) continue;
       const dishes = dishesByRestaurant.get(row.id) || [];
-      const matching = dishes.filter((d) => dishPasses(d, user, dishOpts));
-      if (!matching.length) continue;
+      const allowed = dishes.filter((d) => dishPasses(d, user, { ...dishOpts, q: null }));
+      if (!allowed.length) continue;
+      // `q` matches the restaurant (name, cuisine, description) or any dish it
+      // serves, so "dum biryani" finds the places that actually cook it.
+      const dishMatches = q ? allowed.filter((d) => d.name.toLowerCase().includes(q)) : [];
+      const placeMatches = q
+        ? row.name.toLowerCase().includes(q) || row.cuisine.toLowerCase().includes(q) || row.description.toLowerCase().includes(q)
+        : true;
+      if (q && !placeMatches && !dishMatches.length) continue;
+      const matching = dishMatches.length ? dishMatches : allowed;
       const view = restaurantView(row, user);
       if (maxEta != null && view.eta_minutes > maxEta) continue;
       view.matching_dish_count = matching.length;
+      view.matched_on = q && dishMatches.length && !placeMatches ? 'dish' : 'restaurant';
       view.sample_dishes = matching
         .slice()
         .sort((a, b) => b.rating - a.rating)
