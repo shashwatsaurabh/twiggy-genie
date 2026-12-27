@@ -102,7 +102,7 @@ Client config (Claude Desktop / any MCP client that speaks Streamable HTTP):
 
 ### Tool behaviour worth knowing
 
-- `search_restaurants` / `get_menu` already filter by the caller's diet and allergens. `get_menu` with `include_blocked:true` shows what was hidden and why, so the agent can explain a refusal.
+- `search_restaurants` / `get_menu` already filter by the caller's diet and allergens, and `q` matches dish names as well as the restaurant ("dum biryani" finds the kitchens that cook it). `get_menu` with `include_blocked:true` shows what was hidden and why, so the agent can explain a refusal.
 - `add_to_cart` edits the cart too: `{dish_id, qty, set:true}` sets an exact quantity ("make it two"), `{dish_id, remove:true}` removes ("swap the paneer out"). Rejected dishes are returned with a reason and are never added.
 - `preview_order` returns a `confirmation_id` bound to the user, the exact cart contents and the total, valid for 15 minutes.
 - `place_order` requires that id. It fails on missing, expired, already-used or stale (cart changed) ids, and above Rs 2000 it also requires `acknowledge_high_value:true`.
@@ -221,6 +221,7 @@ Render (one step, blueprint included):
 
 1. New → Blueprint → pick this repo. `render.yaml` sets the build (`npm ci`), start (`npm start`), health check (`/api/health`), `DB_PATH=/tmp/twiggy.db` and asks for `GROQ_API_KEY`.
 2. Add `PUBLIC_BASE_URL` with the service URL after the first deploy.
+3. Optional: `GROQ_MODEL` to pin another Groq model, or `LLM_PROVIDER=gemini` plus `GEMINI_API_KEY` if you would rather use Google's free tier (more generous per-minute limits).
 
 Railway / Fly / any container host:
 
@@ -241,7 +242,7 @@ Honest record of where AI was used, and where it was not.
 
 | Where | What | Notes |
 | --- | --- | --- |
-| Genie (`src/agent/genie.js`) | LLM tool-calling loop: planning, phrasing, choosing between dishes, deciding when to ask a clarifying question | Provider switchable: Groq (`llama-3.3-70b-versatile`), Gemini (`gemini-2.0-flash`), OpenRouter, OpenAI. Temperature 0.2, max 8 tool steps per turn. |
+| Genie (`src/agent/genie.js`) | LLM tool-calling loop: planning, phrasing, choosing between dishes, deciding when to ask a clarifying question | Provider switchable: Groq (`openai/gpt-oss-20b` by default), Gemini (`gemini-2.0-flash`), OpenRouter, OpenAI. Temperature 0.2, max 8 tool steps per turn. If a provider retires a model id, the app falls back through a short list instead of failing. |
 | Not in the product | Diet/allergen rules, the Rs 2,000 rule, confirmation ids, order state, prices, ETA, cancellation windows | Deterministic code only. The model cannot spend money or change an address. |
 | Not in the eval | The scripted driver and every pass/fail check | Deterministic, so results are reproducible without a key. |
 | Scripted fallback (`src/agent/heuristic.js`) | When no key is configured, the chat answers through a rule-based planner over the same tools, and the UI says so | No model in the loop: it is a demo mode, not a claim that Genie is running |
@@ -284,4 +285,6 @@ eval-results/      latest eval output
 - Chat sessions live in memory, so a restart starts a fresh conversation (carts are persisted).
 - `open_hours` is displayed but not enforced: the dataset's `is_open` flag is the source of truth, so the demo behaves the same at 3am as at noon.
 - One open cart per user, one restaurant per cart. Switching restaurants needs `replace:true` (the agent does this when you change your mind).
+- Free LLM tiers are metered per minute: a chat turn costs roughly 3-8k input tokens, so Groq's free tier allows about one turn every 20-30 seconds. The client waits and retries once a 429 clears instead of erroring; for a live walkthrough a Gemini free key or a paid tier removes the pacing.
+- Chat sessions live in memory, so a redeploy starts a fresh conversation (carts and orders are in SQLite and survive).
 - Restaurant descriptions are sanitised by rule, not by a model. Rules catch the injected sentences in this dataset; a production system would also keep the raw text out of the model context entirely.
